@@ -1,0 +1,25 @@
+{
+  "project": "Engineering Execution Harness V1.0",
+  "updated": "2026-12-09",
+  "statuses": {
+    "E01": {"status": "PARTIAL", "evidence": ["46 tests passed", "SDK dependencies pinned and locked", "live OpenAI HTTP 200"], "remaining": ["Clean standalone Git baseline", "private GitHub sync", "reproducible install receipt"]},
+    "E02": {"status": "PARTIAL", "evidence": ["Live Codex sessions for V001-V005", "same-session recovery after SIGKILL"], "remaining": ["Classify auth/provider/usage/cancel errors", "machine restart recovery"]},
+    "E03": {"status": "PARTIAL", "evidence": ["Separate live OpenAI reviewer accepted V001-V005 after deterministic gates"], "remaining": ["Broaden adversarial, security, regression and false-completion rejection coverage"]},
+    "E04": {"status": "PENDING", "evidence": [], "remaining": ["Requirement ingestion, coverage validation, task graph generation, cycle and missing-acceptance detection"]},
+    "E05": {"status": "PARTIAL", "evidence": ["SQLite persistence, dependencies, retries, process recovery, config pinning, controller lock"], "remaining": ["Atomic/concurrent claims, cancellation, pause/resume, token/cost/resource bounds, safe stop"]},
+    "E06": {"status": "PARTIAL", "evidence": ["Deterministic gates, redacted reviewer excerpts, patch-bound review, commit verification and stale-receipt tests"], "remaining": ["Broaden adversarial and revision-specific test/browser/security evidence"]},
+    "E07": {"status": "PENDING", "evidence": [], "remaining": ["Private repository, protected engineering branch and reviewed non-force synchronization"]},
+    "E08": {"status": "PENDING", "evidence": [], "remaining": ["Live SQLite-backed dashboard and functional pause/resume/retry/stop controls"]},
+    "E09": {"status": "PENDING", "evidence": ["Fetched origin/develop at 75e4322f1d385590269d7b726476d08492da11c4"], "remaining": ["Reconcile 17 local AAS edits", "Verify assets, install, build, CI, app and consent integration"]},
+    "E10": {"status": "PENDING", "evidence": [], "remaining": ["Run exact M10 prompt through live AAS and independently verify semantics, deployment boundaries, rendering, edit, persistence and reload with explicit approvals"]},
+    "E11": {"status": "PENDING", "evidence": [], "remaining": ["Import M00-M15", "three controller-run AAS cycles", "AAS pilot interruption/recovery"]},
+    "E12": {"status": "PENDING", "evidence": [], "remaining": ["Verify disabled launchd template, logs, budgets and safe stop", "activation remains disabled pending explicit approval"]},
+    "E13": {"status": "PENDING", "evidence": [], "remaining": ["Separate generic controller from adapters after AAS pilot; FlowDesk follows AAS acceptance"]}
+  },
+  "vertical_loop": {
+    "three_cycles": {"status": "VERIFIED", "tasks": ["V001", "V002", "V003"], "commits": ["183c79c2d11993f611591db6765ec3c23964e9b0", "868ab6552948ed88861595c535b19376843601fc", "efe220cb700a145f6d0b66519663db53e1babe69"]},
+    "automatic_selection": "VERIFIED",
+    "process_termination_recovery": {"status": "VERIFIED", "task": "V005", "commit": "adf3208abffb0577ce8fed157a326217d5c50acd", "event": "recovered", "same_session_reused": true}
+  },
+  "next_task": "Bootstrap local repository, then controller-owned E04-001"
+}

@@ -1,0 +1,40 @@
+test_fixture_without_semantic_receipt (test_aas_oracle.OracleTests.test_fixture_without_semantic_receipt) ... ok
+test_good_fixture (test_aas_oracle.OracleTests.test_good_fixture) ... ok
+test_invented_service (test_aas_oracle.OracleTests.test_invented_service) ... ok
+test_missing_edge (test_aas_oracle.OracleTests.test_missing_edge) ... ok
+test_unknowns_omitted (test_aas_oracle.OracleTests.test_unknowns_omitted) ... ok
+test_wrong_arrow (test_aas_oracle.OracleTests.test_wrong_arrow) ... ok
+test_wrong_region (test_aas_oracle.OracleTests.test_wrong_region) ... ok
+test_wrong_technology (test_aas_oracle.OracleTests.test_wrong_technology) ... ok
+test_checkpoint_across_process_sessions (test_controller.ControllerTests.test_checkpoint_across_process_sessions) ... ok
+test_checkpoint_external_edit_blocks (test_controller.ControllerTests.test_checkpoint_external_edit_blocks) ... ok
+test_dashboard_escapes (test_controller.ControllerTests.test_dashboard_escapes) ... ok
+test_dependency_cycle_rejected (test_controller.ControllerTests.test_dependency_cycle_rejected) ... ok
+test_dependency_order_commits_and_resume (test_controller.ControllerTests.test_dependency_order_commits_and_resume) ... ok
+test_dirty_workspace_never_runs_agent (test_controller.ControllerTests.test_dirty_workspace_never_runs_agent) ... ok
+test_evidence_gate_cannot_modify_workspace (test_controller.ControllerTests.test_evidence_gate_cannot_modify_workspace) ... ok
+test_evidence_gate_failure_rejects_existing_revision (test_controller.ControllerTests.test_evidence_gate_failure_rejects_existing_revision) ... ok
+test_existing_revision_verification_needs_no_agent_or_commit (test_controller.ControllerTests.test_existing_revision_verification_needs_no_agent_or_commit) ... ok
+test_failed_gate_retries_same_task_thread (test_controller.ControllerTests.test_failed_gate_retries_same_task_thread) ... ok
+test_gate_changes_workspace_blocked (test_controller.ControllerTests.test_gate_changes_workspace_blocked) ... ok
+test_interrupted_run_fails_closed (test_controller.ControllerTests.test_interrupted_run_fails_closed) ... ok
+test_missing_operator_gate_blocks_before_agent (test_controller.ControllerTests.test_missing_operator_gate_blocks_before_agent) ... ok
+test_no_changes_not_accepted (test_controller.ControllerTests.test_no_changes_not_accepted) ... ok
+test_out_of_scope_blocked (test_controller.ControllerTests.test_out_of_scope_blocked) ... ok
+test_preflight_failure_blocks_before_agent (test_controller.ControllerTests.test_preflight_failure_blocks_before_agent) ... ok
+test_protected_test_change_blocks (test_controller.ControllerTests.test_protected_test_change_blocks) ... ok
+test_real_process_timeout (test_controller.ControllerTests.test_real_process_timeout) ... ok
+test_real_push_to_local_bare_remote (test_controller.ControllerTests.test_real_push_to_local_bare_remote) ... ok
+test_review_failure_no_commit (test_controller.ControllerTests.test_review_failure_no_commit) ... ok
+test_secret_patch_blocked (test_controller.ControllerTests.test_secret_patch_blocked) ... ok
+test_verification_dependency_must_match_head (test_controller.ControllerTests.test_verification_dependency_must_match_head) ... ok
+test_failed_live_run (test_receipt.ReceiptTests.test_failed_live_run) ... ok
+test_matching_receipt (test_receipt.ReceiptTests.test_matching_receipt) ... ok
+test_missing_check (test_receipt.ReceiptTests.test_missing_check) ... ok
+test_missing_live_trace (test_receipt.ReceiptTests.test_missing_live_trace) ... ok
+test_stale_receipt (test_receipt.ReceiptTests.test_stale_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 10.499s
+
+OK

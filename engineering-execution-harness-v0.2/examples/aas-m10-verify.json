@@ -1,0 +1,66 @@
+{
+  "workspace": "~/Documents/ChatGPT/AI-Architecture-Engineering-OS",
+  "state_dir": "~/.engineering-controller/aas-m10-verify-v2",
+  "branch": "develop",
+  "push": false,
+  "max_attempts": 3,
+  "max_turn_seconds": 1200,
+  "max_tasks_per_run": 3,
+  "tasks": [
+    {
+      "id": "AAS-V01",
+      "mode": "verify",
+      "title": "Verify existing implementation without code changes",
+      "acceptance": [
+        "Full native acceptance at current HEAD with licensed assets. No AI acceptance inferred."
+      ],
+      "allowed_paths": [],
+      "gates": [
+        {
+          "name": "Licensed asset preflight",
+          "argv": [
+            "npm",
+            "run",
+            "assets:verify"
+          ],
+          "timeout": 120
+        },
+        {
+          "name": "Full native CI",
+          "argv": [
+            "npm",
+            "run",
+            "ci:local"
+          ],
+          "timeout": 900
+        }
+      ]
+    },
+    {
+      "id": "AAS-V02",
+      "mode": "verify",
+      "title": "Verify approved live original migration regression at same revision",
+      "depends_on": [
+        "AAS-V01"
+      ],
+      "acceptance": [
+        "External operator-owned live browser receipt matches current clean HEAD; this is one regression, not M10 or 468-type acceptance."
+      ],
+      "allowed_paths": [],
+      "required_files": [
+        "~/.engineering-controller/m10-live/receipt.json"
+      ],
+      "gates": [
+        {
+          "name": "Original prompt live evidence",
+          "argv": [
+            "python3",
+            "-c",
+            "import os,sys,runpy; p=os.path.expanduser('~/engineering-execution-harness-v0.2/check_aas_receipt.py'); sys.path.insert(0,os.path.dirname(p)); sys.argv=[p,os.path.expanduser('~/.engineering-controller/m10-live/receipt.json')]; runpy.run_path(p,run_name='__main__')"
+          ],
+          "timeout": 30
+        }
+      ]
+    }
+  ]
+}

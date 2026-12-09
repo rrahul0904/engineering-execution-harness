@@ -1,0 +1,59 @@
+{
+  "workspace": "~/Documents/ChatGPT/AI-Architecture-Engineering-OS",
+  "state_dir": "~/.engineering-controller/aas-pilot-v1",
+  "branch": "develop",
+  "push": false,
+  "review_model": "gpt-5.5",
+  "max_attempts": 3,
+  "max_turn_seconds": 1200,
+  "max_tasks_per_run": 3,
+  "max_review_bytes": 90000,
+  "tasks": [
+    {
+      "id": "AAS-001",
+      "title": "Structured requirements and canonical graph through real Copilot",
+      "depends_on": [],
+      "acceptance": [
+        "Read docs/engineering/INTELLIGENCE_ENGINE_V2.md and preserve existing engine, UI and semantic model.",
+        "Extract named systems, current and target relationships, deployment boundaries, facts and unknowns into typed requirements; compile into canonical graph through the actual Copilot path.",
+        "Resolve names in batches; no hardcoded migration fixtures, silent demo fallback, manual diagram edits or invented deployment facts.",
+        "Add focused regression tests and demonstrate existing core and native gates pass. This task does not assert live M10 acceptance."
+      ],
+      "allowed_paths": ["src", "providers", "server.mjs", "app/src", "app/providers", "tests/intelligence-engine-controller-slice.test.ts"],
+      "protected_paths": ["package.json", "package-lock.json", "tools", ".github"],
+      "preflight": [{"name":"Private asset registry", "argv":["npm","run","assets:verify"],"timeout":120}],
+      "gates": [{"name":"Existing core regressions", "argv":["npm","run","ci:core"],"timeout":600},{"name":"Native build and acceptance", "argv":["npm","run","ci:local"],"timeout":900}]
+    },
+    {
+      "id": "AAS-002",
+      "title": "Independent validation, bounded repair and editable rendering",
+      "depends_on": ["AAS-001"],
+      "acceptance": [
+        "Use the structured requirements and graph from AAS-001 to enforce semantic directions, roles, environment boundaries and requirement completeness independently of the LLM.",
+        "Perform bounded graph repair and preserve unrelated elements; fail closed on unresolved mandatory errors.",
+        "Integrate existing editable canvas, layout and persistence without manual output correction.",
+        "Add regression cases for previously unseen combinations and verify native gates."
+      ],
+      "allowed_paths": ["src", "providers", "server.mjs", "app/src", "app/providers", "tests/intelligence-engine-controller-repair.test.ts"],
+      "protected_paths": ["package.json", "package-lock.json", "tools", ".github"],
+      "preflight": [{"name":"Private asset registry", "argv":["npm","run","assets:verify"],"timeout":120}],
+      "gates": [{"name":"Native build and acceptance", "argv":["npm","run","ci:local"],"timeout":900}]
+    },
+    {
+      "id": "AAS-003",
+      "title": "M10 live Copilot acceptance and remaining integration defects",
+      "depends_on": ["AAS-002"],
+      "acceptance": [
+        "Run the unmodified migration prompt and held-out migration prompts through the actual live AAS Copilot with approved synthetic context.",
+        "Verify provider trace, all required directed relationships, correct cloud boundaries, no invented services, editable graph and reload persistence using an operator-owned Playwright verifier.",
+        "Fix underlying integration defects only; never alter the verifier or manually edit the outputs.",
+        "Do not claim full product or 468-type acceptance. If no changes are needed, report for manual evidence-only acceptance."
+      ],
+      "allowed_paths": ["src", "providers", "server.mjs", "app/src", "app/providers", "tests/intelligence-engine-controller-live.test.ts"],
+      "protected_paths": ["package.json", "package-lock.json", "tools", ".github"],
+      "required_files": ["~/.engineering-controller/verify-aas-live.py"],
+      "preflight": [{"name":"Private asset registry", "argv":["npm","run","assets:verify"],"timeout":120}],
+      "gates": [{"name":"Native build and acceptance", "argv":["npm","run","ci:local"],"timeout":900},{"name":"Operator-owned live Playwright verification", "argv":["python3","-c","import os,runpy; runpy.run_path(os.path.expanduser('~/.engineering-controller/verify-aas-live.py'),run_name='__main__')"],"timeout":900}]
+    }
+  ]
+}

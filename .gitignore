@@ -1,0 +1,6 @@
+.env.local*
+/codex_key
+.loop-state/
+.DS_Store
+/vertical-loop-project/
+*.zip
