@@ -22,10 +22,11 @@ Complete Engineering Execution Harness V1.0 from V0.2, using the controller for 
 
 ## Next acceptance check
 
-Run controller-owned E04-001 from the attached external runtime worktree against the clean root develop checkout. Use its protected acceptance tests, full regression suite, live independent review, one task per invocation, two attempts, 180-second turn limit, no remote push, and interactive approvals.
+E04-001 failed at its configured two-attempt limit. Deterministic gates passed but the independent reviewer rejected the patch; no rejection reason or commit was persisted. Preserve that worktree and ledger. Next, run independent E06-001 through the controller to save bounded, redacted reviewer rejection receipts, with protected tests and the same task/run limits.
 
 ## Blockers
 
 - Audit and reconcile AAS's 17 local edits in an isolated worktree before integration.
+- E04-001 is failed at attempts 2/2; do not reset its budget or accept its unreviewed patch.
 - E10 provider requests and proposal application require explicit in-flow approval; do not auto-approve.
 - launchd activation requires explicit user authorization even after implementation.

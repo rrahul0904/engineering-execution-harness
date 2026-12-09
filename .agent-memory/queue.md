@@ -2,7 +2,7 @@
 
 ## Now
 
-1. E04-001 — Requirement graph validation, executed by the controller. Protected acceptance tests are committed first. Implement requirement heading extraction and graph validation that preserves requirement coverage, requires objective/scope/acceptance/gates, resolves dependencies, detects cycles and missing criteria. Acceptance: protected tests and all existing tests pass; live independent review passes; controller commits the change.
+1. E06-001 — Persist bounded, redacted independent-review rejection receipts, executed by the controller. Add protected tests first. Acceptance: rejected reviews preserve a bounded redacted reason and revision digest, the task remains uncommitted, and all existing tests plus live independent review pass.
 
 ## Next
 
@@ -19,6 +19,7 @@
 
 ## Blocked
 
+- E04-001 failed at its configured 2/2 attempt limit after reviewer rejection; no reviewer reason was saved. Preserve its worktree and ledger. Do not reset or relabel it. Continue independent tasks.
 - AAS integration awaits audit/reconciliation of 17 local app/ edits against fetched origin/develop 75e4322f1d385590269d7b726476d08492da11c4. Preserve that checkout; continue independent harness work.
 - Unattended execution awaits all mandatory safety/integration gates and explicit user authorization.
 

@@ -20,6 +20,13 @@
 - git fetch --no-tags origin develop in AI-Architecture-Engineering-OS/app advanced origin/develop from e7f7d35 to 75e4322.
 - The existing working copy was behind and dirty. No checkout, merge, reset, or AAS source edit was performed. Reconciliation remains pending and must preserve 17 local edits.
 
+## 2026-12-09 — Controller-owned E04-001 attempt
+
+- The controller selected E04-001 from root develop commit bdc2fb2 and ran live Codex in an isolated worktree.
+- The first agent turn hit its 180-second cap after writing requirement_graph.py. The controller saved the session and worktree as retryable. The second and final configured attempt resumed the same session.
+- Both protected deterministic gates exited 0. The independent reviewer rejected the patch; no commit was created. The task reached FAILED at attempts 2/2.
+- The ledger retained only a generic rejection and discarded the reviewer reason. This is an E06 diagnostics gap. The failed patch remains isolated and uncommitted; do not count it as accepted or reset its budget.
+
 ## Historical fixture evidence
 
 Bundled TEST_RESULTS.txt records 35 V0.2 regression tests. It is historical; the later 46-test run above includes expanded controller, credential, and receipt tests. Fixture-based tests do not substitute for the live cycles above.
