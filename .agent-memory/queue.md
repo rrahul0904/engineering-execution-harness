@@ -2,7 +2,7 @@
 
 ## Now
 
-1. E06-001 — Persist bounded, redacted independent-review rejection receipts, executed by the controller. Add protected tests first. Acceptance: rejected reviews preserve a bounded redacted reason and revision digest, the task remains uncommitted, and all existing tests plus live independent review pass.
+1. E07-001 — Establish private remote synchronization. Create the authorized private repository, push the clean reviewed local develop baseline with an ordinary push, then use the controller to add a bounded CI workflow and push the accepted increment. Acceptance: repository visibility is private, local/remote develop tips match, no force push, and remote CI passes.
 
 ## Next
 
@@ -19,7 +19,8 @@
 
 ## Blocked
 
-- E04-001 failed at its configured 2/2 attempt limit after reviewer rejection; no reviewer reason was saved. Preserve its worktree and ledger. Do not reset or relabel it. Continue independent tasks.
+- E04-001 failed at attempts 2/2 after reviewer rejection; no commit. Its protected tests remain in acceptance-tests/e04. A new bounded task budget requires explicit authorization; do not reset its ledger or reuse the unreviewed patch.
+- E06-001 failed at attempts 2/2 because its full gate found the pending E04 acceptance test. Its protected test remains in acceptance-tests/e06; no review or commit. A new bounded task budget requires explicit authorization.
 - AAS integration awaits audit/reconciliation of 17 local app/ edits against fetched origin/develop 75e4322f1d385590269d7b726476d08492da11c4. Preserve that checkout; continue independent harness work.
 - Unattended execution awaits all mandatory safety/integration gates and explicit user authorization.
 

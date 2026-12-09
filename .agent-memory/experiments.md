@@ -27,6 +27,14 @@
 - Both protected deterministic gates exited 0. The independent reviewer rejected the patch; no commit was created. The task reached FAILED at attempts 2/2.
 - The ledger retained only a generic rejection and discarded the reviewer reason. This is an E06 diagnostics gap. The failed patch remains isolated and uncommitted; do not count it as accepted or reset its budget.
 
+## 2026-12-09 — Controller-owned E06-001 attempt
+
+- E06-001 ran live Codex twice in its isolated worktree; both attempts resumed the same saved thread.
+- The full regression gate failed because it discovered the still-pending E04 acceptance test, whose implementation remained isolated after E04-001 review rejection. Independent review did not run and no commit was created.
+- A manual diagnostic rerun found one ImportError for the unaccepted requirement_graph module. It was diagnostic only.
+- E04 and E06 acceptance tests now live in acceptance-tests/e04 and acceptance-tests/e06. Their assertions remain tracked and must be explicit gates in future task manifests. The canonical regression suite then passed all 46 tests in 26.277s.
+- E06-001 remains FAILED at attempts 2/2. Its patch is uncommitted and isolated.
+
 ## Historical fixture evidence
 
 Bundled TEST_RESULTS.txt records 35 V0.2 regression tests. It is historical; the later 46-test run above includes expanded controller, credential, and receipt tests. Fixture-based tests do not substitute for the live cycles above.

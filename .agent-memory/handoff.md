@@ -9,7 +9,7 @@ Complete Engineering Execution Harness V1.0 from V0.2, using the controller for 
 - V001–V003 were accepted consecutively and committed; automatic selection also completed V004.
 - V005 was interrupted by SIGKILL after real Codex edits. Restart recorded recovered, reused the saved session/worktree, passed five deterministic gates and independent OpenAI review, then committed adf3208abffb0577ce8fed157a326217d5c50acd.
 - The 46-test harness suite passed. Live OpenAI connectivity returned HTTP 200. .env.local is ignored, untracked, mode 0600; its value was never printed. The Codex implementation environment excludes OPENAI_API_KEY and approval escalation remains interactive.
-- The EHH root Git repository is on develop: baseline b8c7a25, protected E04 acceptance-test commit af008695. V0.2 source and pinned npm lockfile are in engineering-execution-harness-v0.2/.
+- The EHH root Git repository is on develop; V0.2 source, requirements, and acceptance suites are committed. Latest test-layout commit is d301aed. The canonical regression suite passes 46 tests after milestone acceptance suites were isolated from default discovery.
 - The user-provided V1.0 requirements are preserved at requirements/engineering-execution-harness-v1.0.md.
 
 ## Constraints
@@ -22,11 +22,13 @@ Complete Engineering Execution Harness V1.0 from V0.2, using the controller for 
 
 ## Next acceptance check
 
-E04-001 failed at its configured two-attempt limit. Deterministic gates passed but the independent reviewer rejected the patch; no rejection reason or commit was persisted. Preserve that worktree and ledger. Next, run independent E06-001 through the controller to save bounded, redacted reviewer rejection receipts, with protected tests and the same task/run limits.
+Complete E07-001: create/reuse the explicitly authorized private repository, push the clean local develop baseline without force, then use a one-task controller manifest to add and push remote CI. Verify private visibility and matching remote/local tips.
 
 ## Blockers
 
 - Audit and reconcile AAS's 17 local edits in an isolated worktree before integration.
 - E04-001 is failed at attempts 2/2; do not reset its budget or accept its unreviewed patch.
+- E06-001 is failed at attempts 2/2; its full gate failed before review. Do not reset its budget or accept its unreviewed patch.
+- E04 and E06 acceptance tests are in acceptance-tests/e04 and acceptance-tests/e06. Future manifests must run those paths explicitly.
 - E10 provider requests and proposal application require explicit in-flow approval; do not auto-approve.
 - launchd activation requires explicit user authorization even after implementation.
