@@ -23,3 +23,9 @@
 ## Historical fixture evidence
 
 Bundled TEST_RESULTS.txt records 35 V0.2 regression tests. It is historical; the later 46-test run above includes expanded controller, credential, and receipt tests. Fixture-based tests do not substitute for the live cycles above.
+
+## 2026-12-09 — Self-host bootstrap
+
+- Root harness repository baseline: b8c7a25 on develop, containing the preserved V0.2 source, original V1.0 requirements, and continuity ledger.
+- Protected E04 graph-validation acceptance tests were committed at af008695. They define the contract before controller implementation.
+- Controller runtime is an attached linked worktree outside the target repository at /Users/rahulsingh/.codex/worktrees/codex/engineering-execution-harness, branch codex/ehh-runtime. Its SDK packages were installed with npm ci from the pinned lockfile; 0 vulnerabilities were reported.

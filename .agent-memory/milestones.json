@@ -2,7 +2,7 @@
   "project": "Engineering Execution Harness V1.0",
   "updated": "2026-12-09",
   "statuses": {
-    "E01": {"status": "PARTIAL", "evidence": ["46 tests passed", "SDK dependencies pinned and locked", "live OpenAI HTTP 200"], "remaining": ["Clean standalone Git baseline", "private GitHub sync", "reproducible install receipt"]},
+    "E01": {"status": "PARTIAL", "evidence": ["Local standalone develop baseline b8c7a25", "46 tests passed", "SDK dependencies pinned and locked", "live OpenAI HTTP 200"], "remaining": ["Private GitHub sync", "reproducible clean-install receipt"]},
     "E02": {"status": "PARTIAL", "evidence": ["Live Codex sessions for V001-V005", "same-session recovery after SIGKILL"], "remaining": ["Classify auth/provider/usage/cancel errors", "machine restart recovery"]},
     "E03": {"status": "PARTIAL", "evidence": ["Separate live OpenAI reviewer accepted V001-V005 after deterministic gates"], "remaining": ["Broaden adversarial, security, regression and false-completion rejection coverage"]},
     "E04": {"status": "PENDING", "evidence": [], "remaining": ["Requirement ingestion, coverage validation, task graph generation, cycle and missing-acceptance detection"]},

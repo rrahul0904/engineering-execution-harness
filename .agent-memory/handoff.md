@@ -9,7 +9,7 @@ Complete Engineering Execution Harness V1.0 from V0.2, using the controller for 
 - V001–V003 were accepted consecutively and committed; automatic selection also completed V004.
 - V005 was interrupted by SIGKILL after real Codex edits. Restart recorded recovered, reused the saved session/worktree, passed five deterministic gates and independent OpenAI review, then committed adf3208abffb0577ce8fed157a326217d5c50acd.
 - The 46-test harness suite passed. Live OpenAI connectivity returned HTTP 200. .env.local is ignored, untracked, mode 0600; its value was never printed. The Codex implementation environment excludes OPENAI_API_KEY and approval escalation remains interactive.
-- The EHH root Git repository has no commit yet. V0.2 source and pinned npm lockfile are in engineering-execution-harness-v0.2/.
+- The EHH root Git repository is on develop: baseline b8c7a25, protected E04 acceptance-test commit af008695. V0.2 source and pinned npm lockfile are in engineering-execution-harness-v0.2/.
 - The user-provided V1.0 requirements are preserved at requirements/engineering-execution-harness-v1.0.md.
 
 ## Constraints
@@ -22,7 +22,7 @@ Complete Engineering Execution Harness V1.0 from V0.2, using the controller for 
 
 ## Next acceptance check
 
-Create a clean local develop baseline containing V0.2 source, original requirements, and continuity ledger, with all private/local artifacts excluded. Then configure one controller task E04-001 with protected acceptance tests and run it through live Codex, deterministic gates, independent review, and commit.
+Run controller-owned E04-001 from the attached external runtime worktree against the clean root develop checkout. Use its protected acceptance tests, full regression suite, live independent review, one task per invocation, two attempts, 180-second turn limit, no remote push, and interactive approvals.
 
 ## Blockers
 

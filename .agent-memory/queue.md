@@ -2,8 +2,7 @@
 
 ## Now
 
-1. Bootstrap the standalone harness repository. Acceptance: clean local develop baseline contains V0.2 source, original requirements, and continuity records; credentials, local runtime state, the live test target, and source ZIPs are ignored and untracked.
-2. E04-001 — Requirement ingestion and task-graph validation, executed by the controller. Add protected acceptance tests first. Implement an importer that preserves requirement coverage, requires objective/scope/acceptance/gates, resolves dependencies, detects cycles and missing criteria, and creates persistent tasks. Acceptance: protected tests and all existing tests pass; live independent review passes; controller commits and selects the next task.
+1. E04-001 — Requirement graph validation, executed by the controller. Protected acceptance tests are committed first. Implement requirement heading extraction and graph validation that preserves requirement coverage, requires objective/scope/acceptance/gates, resolves dependencies, detects cycles and missing criteria. Acceptance: protected tests and all existing tests pass; live independent review passes; controller commits the change.
 
 ## Next
 
@@ -25,5 +24,6 @@
 
 ## Done
 
+- Bootstrap the standalone local develop baseline with V0.2 source, original requirements, and continuity records; credentials and local artifacts are ignored.
 - Three consecutive live engineering cycles with independent review, deterministic verification, Git commits, and automatic next-task selection.
 - Recovery after actual controller process termination using persistent SQLite state, the same Codex session, and the isolated worktree.
