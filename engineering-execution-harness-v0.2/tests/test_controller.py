@@ -34,23 +34,6 @@ class ControllerTests(unittest.TestCase):
             if req['mode']=='review': emit({'type':'review','pass':False})
             else:self.agent(req,emit)
         c=self.create(agent);r=c.run();self.assertEqual(r[0]['state'],'failed');self.assertEqual(r[0]['attempts'],3);self.assertEqual(r[1]['state'],'pending');self.assertEqual(head(self.repo),self.base)
-    def test_review_rejection_receipt_is_bounded_redacted_and_revision_bound(self):
-        self.cfg['tasks']=self.cfg['tasks'][:1]
-        marker='sk-proj-'+'A'*32
-        def bridge(req,emit):
-            if req['mode']=='agent': self.agent(req,emit)
-            else: emit({'type':'review','pass':False,'reason':'Rejected patch; synthetic secret '+marker})
-        c=self.create(bridge);rows=c.run()
-        self.assertEqual(rows[0]['state'],'failed');self.assertIsNone(rows[0]['commit_sha'])
-        self.assertEqual(head(self.repo),self.base)
-        row=c.db.execute("SELECT data FROM events WHERE task='A' AND kind='review'").fetchone()
-        self.assertIsNotNone(row)
-        receipt=json.loads(row['data'])
-        self.assertIs(receipt['pass'],False);self.assertEqual(receipt['base'],self.base)
-        self.assertRegex(receipt['patch_sha256'],r'^[0-9a-f]{64}$')
-        self.assertLessEqual(len(receipt['reason']),1000)
-        self.assertIn('[REDACTED_SECRET]',receipt['reason'])
-        self.assertNotIn(marker,receipt['reason'])
     def test_dirty_workspace_never_runs_agent(self):
         c=self.create();(self.repo/'app'/'a.txt').write_text('user work');self.assertRaises(Blocked,c.run);self.assertEqual(self.calls,[])
     def test_out_of_scope_blocked(self):

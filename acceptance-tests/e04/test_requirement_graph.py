@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "engineering-execution-harness-v0.2"))
 from requirement_graph import TaskGraphError, extract_requirement_ids, validate_graph
 
 
