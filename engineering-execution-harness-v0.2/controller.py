@@ -74,14 +74,13 @@ def gate_environment(source=None):
     return {k:source[k] for k in allowed if isinstance(source.get(k),str)}
 
 def redact_excerpt(value,limit=2500):
-    value=value[:limit]
     patterns=(
-        r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----',
+        r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)',
         r'\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b',
         r'(?i)(authorization\s*[:=]\s*bearer\s+)\S+',
     )
     for pattern in patterns: value=re.sub(pattern,'[REDACTED_SECRET]',value)
-    return value
+    return value[:limit]
 
 def check_scope(changed,allowed,protected=()):
     for p in changed:
