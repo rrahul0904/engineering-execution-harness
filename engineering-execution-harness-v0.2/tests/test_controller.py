@@ -1,7 +1,7 @@
 import hashlib, json, os, signal, tempfile, time, unittest, subprocess, sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from controller import Controller, Blocked, git, head, patch, run_process, Failed
+from controller import Controller, Blocked, git, head, patch, review_receipt, run_process, Failed
 
 class ControllerTests(unittest.TestCase):
     def setUp(self):
@@ -18,7 +18,7 @@ class ControllerTests(unittest.TestCase):
         self.calls.append(req['mode'])
         if req['mode']=='agent':
             (Path(req['cwd'])/'app'/'a.txt').write_text(str(len(self.calls)));emit({'type':'thread','id':'fixture-session'});emit({'type':'done'})
-        else: emit({'type':'review','pass':True,'reason':'fixture'})
+        else: emit({'type':'review','pass':True,'reason':'fixture','findings':[]})
     def test_dependency_order_commits_and_resume(self):
         c=self.create(); self.assertEqual(c.eligible(),['A']); rows=c.run();self.assertEqual([r['state'] for r in rows],['accepted','accepted']);self.assertEqual(self.calls,['agent','review','agent','review']);self.assertNotEqual(head(self.repo),self.base)
         d=self.create();self.assertEqual(d.eligible(),[]);d.run();self.assertEqual(len(self.calls),4)
@@ -31,9 +31,64 @@ class ControllerTests(unittest.TestCase):
         c=self.create(agent,gate);r=c.run();self.assertEqual(r[0]['state'],'accepted');self.assertEqual(r[0]['attempts'],2);self.assertEqual(threads[:2],[None,'fixture-session'])
     def test_review_failure_no_commit(self):
         def agent(req,emit):
-            if req['mode']=='review': emit({'type':'review','pass':False})
+            if req['mode']=='review':
+                emit({'type':'review','pass':False,'reason':'Required behavior is incomplete.','findings':[{'severity':'major','path':'app/a.txt','line':1,'evidence':'The required behavior is absent.','action':'Implement the missing behavior and rerun the bounded gates.'}]})
             else:self.agent(req,emit)
         c=self.create(agent);r=c.run();self.assertEqual(r[0]['state'],'failed');self.assertEqual(r[0]['attempts'],3);self.assertEqual(r[1]['state'],'pending');self.assertEqual(head(self.repo),self.base)
+        reviews=[json.loads(e['data']) for e in c.db.execute("SELECT data FROM events WHERE task='A' AND kind='review' ORDER BY rowid")]
+        self.assertEqual(len(reviews),3);self.assertFalse(reviews[-1]['pass']);self.assertEqual(reviews[-1]['reason'],'Required behavior is incomplete.')
+        self.assertEqual(reviews[-1]['findings'][0]['evidence'],'The required behavior is absent.')
+        self.assertEqual(reviews[-1]['findings'][0]['action'],'Implement the missing behavior and rerun the bounded gates.')
+        self.assertEqual(reviews[-1]['base'],self.base);self.assertTrue(reviews[-1]['tree']);self.assertEqual(reviews[-1]['review_model'],'fixture-review')
+        self.assertTrue(reviews[-1]['gate_receipts'])
+    def test_rejection_without_actionable_finding_fails_closed(self):
+        self.cfg['max_tasks_per_run']=1
+        def agent(req,emit):
+            if req['mode']=='review': emit({'type':'review','pass':False,'reason':'Rejected: findings missing.'})
+            else:self.agent(req,emit)
+        c=self.create(agent);rows=c.run();self.assertEqual(rows[0]['state'],'retryable');self.assertEqual(rows[0]['attempts'],1);self.assertIsNone(rows[0]['commit_sha']);self.assertEqual(head(self.repo),self.base)
+        self.assertIsNone(c.db.execute("SELECT data FROM events WHERE task='A' AND kind='review'").fetchone())
+        diagnostic=json.loads(c.db.execute("SELECT data FROM events WHERE task='A' AND kind='review_error'").fetchone()['data'])
+        self.assertEqual(diagnostic['status'],'invalid_verdict')
+        self.assertEqual(diagnostic['reported_rejection_reason'],'Rejected: findings missing.')
+    def test_review_receipt_redacts_across_text_limits(self):
+        marker='sk-proj-'+'z'*30
+        verdict={'pass':False,'reason':'a'*1181+' '+marker,'findings':[
+            {'severity':'major','path':'app/a.txt','line':1,'evidence':'b'*331+' '+marker,'action':'Repair the implementation.'}
+        ]}
+        receipt=review_receipt(verdict,'base','tree','patch','fixture',[])
+        self.assertNotIn('sk-proj-',json.dumps(receipt))
+        self.assertIn('[REDACTED_SECRET]',receipt['reason'])
+        self.assertIn('[REDACTED_SECRET]',receipt['findings'][0]['evidence'])
+        self.assertLessEqual(len(receipt['reason']),1200)
+        self.assertLessEqual(len(receipt['findings'][0]['evidence']),350)
+    def test_multiple_review_verdicts_cannot_authorize_commit(self):
+        self.cfg['max_attempts']=1
+        self.cfg['tasks']=self.cfg['tasks'][:1]
+        def bridge(req,emit):
+            self.agent(req,emit)
+            if req['mode']=='review':
+                emit({'type':'review','pass':True,'reason':'Unexpected second verdict','findings':[]})
+        controller=self.create(bridge)
+        row=controller.run()[0]
+        self.assertEqual(row['state'],'failed')
+        self.assertEqual(row['verification_attempts'],1)
+        self.assertIsNone(row['commit_sha'])
+        self.assertEqual(head(self.repo),self.base)
+        data=controller.db.execute("SELECT data FROM events WHERE kind='review_error'").fetchone()['data']
+        self.assertEqual(json.loads(data)['status'],'duplicate_verdict')
+        self.assertIsNone(controller.db.execute("SELECT data FROM events WHERE kind='review'").fetchone())
+    def test_migrating_ledger_preserves_spent_review_budget(self):
+        self.cfg['max_attempts']=1
+        self.cfg['tasks']=self.cfg['tasks'][:1]
+        controller=self.create()
+        controller.set('A',state='failed',attempts=1,base=self.base)
+        controller.db.execute('ALTER TABLE tasks DROP COLUMN verification_attempts')
+        reopened=self.create()
+        self.assertEqual(reopened.row('A')['verification_attempts'],1)
+        with self.assertRaisesRegex(Blocked,'review attempt budget exhausted'):
+            reopened.retry('A')
+        self.assertEqual(self.calls,[])
     def test_dirty_workspace_never_runs_agent(self):
         c=self.create();(self.repo/'app'/'a.txt').write_text('user work');self.assertRaises(Blocked,c.run);self.assertEqual(self.calls,[])
     def test_out_of_scope_blocked(self):
@@ -68,7 +123,7 @@ class ControllerTests(unittest.TestCase):
         def bridge(req,emit):
             if req['mode']=='agent': self.agent(req,emit)
             else:
-                seen.extend(req['evidence']['gates']);emit({'type':'review','pass':True,'reason':'Evidence sufficient'})
+                seen.extend(req['evidence']['gates']);emit({'type':'review','pass':True,'reason':'Evidence sufficient','findings':[]})
         c=self.create(bridge,lambda *args:(0,'Ran 1 tests in 0.01s\nOK\n','test_slugify ... ok\n'))
         self.assertEqual(c.run()[0]['state'],'accepted')
         self.assertIn('Ran 1 tests',seen[0]['stdout_excerpt'])
@@ -92,7 +147,7 @@ def bridge(req, emit):
             time.sleep(60)
         emit({'type':'done'})
     else:
-        emit({'type':'review','pass':True,'reason':'test fixture'})
+        emit({'type':'review','pass':True,'reason':'test fixture','findings':[]})
 controller=Controller(config,bridge=bridge)
 controller.run()
 '''
@@ -147,6 +202,17 @@ controller.run()
     def test_evidence_gate_failure_rejects_existing_revision(self):
         t=self.cfg['tasks'][0]; t['mode']='verify'; t['allowed_paths']=[]; self.cfg['tasks']=[t]
         c=self.create(gate=lambda *args:(1,'','')); self.assertEqual(c.run()[0]['state'],'failed'); self.assertEqual(self.calls,[])
+    def test_verification_only_retries_respect_attempt_budget(self):
+        task=self.cfg['tasks'][0]
+        task.update(mode='verify',allowed_paths=[])
+        self.cfg['tasks']=[task]
+        self.cfg['max_attempts']=1
+        controller=self.create(gate=lambda *args:(1,'',''))
+        self.assertEqual(controller.run()[0]['attempts'],1)
+        reopened=self.create()
+        with self.assertRaisesRegex(Blocked,'Attempt budget exhausted'):
+            reopened.retry('A')
+        self.assertEqual(self.calls,[])
     def test_evidence_gate_cannot_modify_workspace(self):
         t=self.cfg['tasks'][0]; t['mode']='verify'; t['allowed_paths']=[]; self.cfg['tasks']=[t]
         def gate(*args): (self.repo/'app'/'a.txt').write_text('changed'); return 0,'',''

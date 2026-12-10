@@ -58,6 +58,13 @@ class ReviewRejectionReceiptAcceptanceTests(unittest.TestCase):
                         "type": "review",
                         "pass": False,
                         "reason": "Rejected patch; synthetic secret " + marker,
+                        "findings": [{
+                            "severity": "major",
+                            "path": "app/module.py",
+                            "line": 1,
+                            "evidence": "Required behavior is absent; synthetic secret " + marker,
+                            "action": "Implement and verify the required behavior.",
+                        }],
                     })
 
             controller = Controller(config_path, bridge=bridge)
@@ -77,6 +84,9 @@ class ReviewRejectionReceiptAcceptanceTests(unittest.TestCase):
                 self.assertLessEqual(len(receipt["reason"]), 1000)
                 self.assertIn("[REDACTED_SECRET]", receipt["reason"])
                 self.assertNotIn(marker, receipt["reason"])
+                self.assertEqual(receipt["findings"][0]["path"], "app/module.py")
+                self.assertIn("[REDACTED_SECRET]", receipt["findings"][0]["evidence"])
+                self.assertNotIn(marker, receipt["findings"][0]["evidence"])
             finally:
                 controller.db.close()
 

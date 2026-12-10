@@ -82,6 +82,41 @@ def redact_excerpt(value,limit=2500):
     for pattern in patterns: value=re.sub(pattern,'[REDACTED_SECRET]',value)
     return value[:limit]
 
+def review_receipt(verdict,base,tree,diff,model,gates):
+    """Persist only a bounded, redacted verdict tied to the exact reviewed revision."""
+    if not isinstance(verdict,dict) or type(verdict.get('pass')) is not bool: raise Failed('Invalid independent review verdict')
+    reason=verdict.get('reason')
+    if not isinstance(reason,str) or not reason.strip(): raise Failed('Independent review omitted its reason')
+    reason=redact_excerpt(reason,1200).replace('\x00','').strip()
+    if not reason: raise Failed('Independent review omitted its reason')
+    source=verdict.get('findings')
+    if not isinstance(source,list) or len(source)>8: raise Failed('Invalid independent review findings')
+    if verdict['pass'] is False and not source: raise Failed('Independent rejection omitted actionable findings')
+    findings=[]
+    for item in source:
+        if not isinstance(item,dict): raise Failed('Invalid independent review finding')
+        severity=item.get('severity'); path=item.get('path'); line=item.get('line'); evidence=item.get('evidence'); action=item.get('action')
+        if severity not in ('critical','major','minor','info') or not isinstance(path,str) or type(line) is not int or line<0 or line>1000000 or not isinstance(evidence,str) or not isinstance(action,str):
+            raise Failed('Invalid independent review finding')
+        safe={'severity':severity,'path':redact_excerpt(path,240).replace('\x00','').strip(),'line':line,
+              'evidence':redact_excerpt(evidence,350).replace('\x00','').strip(),
+              'action':redact_excerpt(action,350).replace('\x00','').strip()}
+        if not safe['path'] or not safe['evidence'] or not safe['action']:
+            raise Failed('Independent review finding must cite evidence and an actionable repair')
+        findings.append(safe)
+    if verdict['pass'] and any(f['severity'] in ('critical','major') for f in findings):
+        raise Failed('Independent approval is inconsistent with blocking findings')
+    gate_receipts=[]
+    for gate in gates:
+        item={'name':redact_excerpt(str(gate['name']),100).strip(),'exit_code':gate['exit_code'],
+              'stdout_excerpt_sha256':gate['stdout_excerpt_sha256'],'stderr_excerpt_sha256':gate['stderr_excerpt_sha256']}
+        item['receipt_sha256']=hashlib.sha256(json.dumps(item,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+        gate_receipts.append(item)
+    receipt={'pass':verdict['pass'],'reason':reason,'findings':findings,'review_model':redact_excerpt(str(model),100).strip(),
+             'base':base,'tree':tree,'patch_sha256':hashlib.sha256(diff.encode()).hexdigest(),'gate_receipts':gate_receipts}
+    if len(json.dumps(receipt,sort_keys=True,separators=(',',':')).encode())>12000: raise Failed('Independent review receipt exceeds persistence budget')
+    return receipt
+
 def check_scope(changed,allowed,protected=()):
     for p in changed:
         if any(p==a.rstrip('/') or p.startswith(a.rstrip('/')+'/') for a in protected): raise Blocked('Protected gate or configuration changed: '+p)
@@ -136,7 +171,7 @@ class Controller:
         self.db=sqlite3.connect(self.root/'ledger.sqlite3',timeout=10); self.db.row_factory=sqlite3.Row
         self.db.executescript('''PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT);
-        CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,thread TEXT,base TEXT,commit_sha TEXT,checkpoint TEXT,reason TEXT DEFAULT '',updated TEXT,worktree TEXT,agent_done INTEGER NOT NULL DEFAULT 0,resume_verify INTEGER NOT NULL DEFAULT 0,active_pid INTEGER,active_start TEXT);
+        CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,verification_attempts INTEGER NOT NULL DEFAULT 0,thread TEXT,base TEXT,commit_sha TEXT,checkpoint TEXT,reason TEXT DEFAULT '',updated TEXT,worktree TEXT,agent_done INTEGER NOT NULL DEFAULT 0,resume_verify INTEGER NOT NULL DEFAULT 0,active_pid INTEGER,active_start TEXT);
         CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY AUTOINCREMENT,task TEXT,kind TEXT,data TEXT,at TEXT);''')
         # Upgrade databases created by V0.2 without changing their task ledger.
         columns={r['name'] for r in self.db.execute('PRAGMA table_info(tasks)')}
@@ -145,6 +180,14 @@ class Controller:
         old=self.db.execute("SELECT value FROM meta WHERE key='config'").fetchone()
         if old and old[0]!=digest(self.cfg): raise ValueError('Configuration changed; use a new state_dir or restore the original config')
         with self.db:
+            if 'verification_attempts' not in columns:
+                # Older ledgers did not distinguish implementation from review attempts.
+                # Carry forward the recorded spend rather than replenish the old budget.
+                self.db.execute('BEGIN IMMEDIATE')
+                current_columns={row['name'] for row in self.db.execute('PRAGMA table_info(tasks)')}
+                if 'verification_attempts' not in current_columns:
+                    self.db.execute('ALTER TABLE tasks ADD COLUMN verification_attempts INTEGER NOT NULL DEFAULT 0')
+                    self.db.execute('UPDATE tasks SET verification_attempts=attempts')
             self.db.execute("INSERT OR IGNORE INTO meta VALUES('config',?)",(digest(self.cfg),))
             for id in self.tasks: self.db.execute('INSERT OR IGNORE INTO tasks(id,updated) VALUES(?,?)',(id,now()))
         self.bridge=bridge or self.call_bridge; self.gate_runner=gate_runner or run_process
@@ -308,6 +351,9 @@ class Controller:
     def execute(self,id):
         t=self.tasks[id]; r=self.row(id); base=r['base'] if r['state']=='retryable' and r['base'] else head(self.repo)
         resume_verify=bool(r['resume_verify'])
+        if r['verification_attempts']>=self.cfg['max_attempts']:
+            self.set(id,state='failed',resume_verify=0,reason='Independent review attempt budget exhausted')
+            return
         if r['attempts']>=self.cfg['max_attempts'] and not resume_verify:
             self.set(id,state='blocked',reason='Attempt budget exhausted');return
         # Reuse same thread within this task only. Base revisions may differ after operator reconciliation.
@@ -337,15 +383,32 @@ class Controller:
             try: git(self.repo,'worktree','add','--detach',str(work),base)
             except Exception: self.set(id,state='blocked',reason='Could not create isolated task worktree'); return
         self.set(id,state='running',attempts=r['attempts']+(0 if resume_verify else 1),base=base,worktree=str(work),agent_done=int(resume_verify),resume_verify=0,active_pid=None,active_start=None,reason='')
-        completed=False; verdict=None; phase='agent'
+        completed=False; verdict=None; phase='agent'; review_error_recorded=False; review_meta={}
+        review_events=0; review_call_completed=False
         def agent_event(e):
             nonlocal completed
             if e.get('type')=='thread': self.set(id,thread=e['id'])
             elif e.get('type')=='usage': self.event(id,'usage',e.get('usage',{}))
             elif e.get('type')=='done': completed=True
         def review_event(e):
-            nonlocal verdict
-            if e.get('type')=='review': verdict=e
+            nonlocal verdict,review_error_recorded,review_events
+            if e.get('type')!='review': return
+            review_events+=1
+            if review_events>1:
+                self.event(id,'review_error',{'status':'duplicate_verdict','reason':'Independent reviewer returned multiple verdicts',**review_meta['identity']})
+                review_error_recorded=True
+                verdict=None
+                return
+            try:
+                verdict=review_receipt(e,review_meta['base'],review_meta['tree'],review_meta['diff'],review_meta['model'],review_meta['gates'])
+            except Exception as error:
+                raw=json.dumps(e,sort_keys=True,default=str)
+                diagnostic={'status':'invalid_verdict','reason':redact_excerpt(str(error),500),
+                    'response_sha256':hashlib.sha256(raw.encode()).hexdigest(),**review_meta['identity']}
+                if e.get('pass') is False and isinstance(e.get('reason'),str):
+                    diagnostic['reported_rejection_reason']=redact_excerpt(e['reason'],500).replace('\x00','').strip()
+                self.event(id,'review_error',diagnostic)
+                review_error_recorded=True; verdict=None
         try:
             prompt='Implement exactly this bounded engineering task in the current checkout. Do not commit, push, deploy, change branches, edit controller state, weaken gates, expose credentials, or bypass approvals. Preserve unrelated work. Implement actual functionality, run relevant tests. Stop with explicit blockers. Task data: '+json.dumps(t)+'\nPrevious checkpoint: '+json.dumps({k:r[k] for k in ('reason','base','commit_sha')})
             if not resume_verify:
@@ -380,10 +443,27 @@ class Controller:
             if len(json.dumps(evidence).encode())>self.cfg.get('max_review_bytes',90000): raise Blocked('Review evidence exceeds budget; split task or reduce gate output')
             # Only bounded, redacted operator-owned test output is sent; raw logs are never persisted.
             phase='review'
+            tree=git(work,'write-tree'); patch_sha256=hashlib.sha256(diff.encode()).hexdigest()
+            gate_receipt_hashes=[]
+            for gate in receipts:
+                item={'name':redact_excerpt(str(gate['name']),100).strip(),'exit_code':gate['exit_code'],
+                      'stdout_excerpt_sha256':gate['stdout_excerpt_sha256'],'stderr_excerpt_sha256':gate['stderr_excerpt_sha256']}
+                gate_receipt_hashes.append({'name':item['name'],'receipt_sha256':hashlib.sha256(json.dumps(item,sort_keys=True,separators=(',',':')).encode()).hexdigest()})
+            review_meta={'base':base,'tree':tree,'diff':diff,'model':self.cfg['review_model'],'gates':receipts,
+                         'identity':{'base':base,'tree':tree,'patch_sha256':patch_sha256,'review_model':self.cfg['review_model'],
+                                     'gate_receipt_sha256':gate_receipt_hashes}}
+            # Persist the charge before contacting the provider, including calls
+            # that time out or are interrupted before producing a verdict.
+            self.set(id,verification_attempts=r['verification_attempts']+1)
             self.bridge({'mode':'review','task_id':id,'model':self.cfg['review_model'],'evidence':evidence,'timeout':self.cfg['max_turn_seconds'],'timeout_ms':self.cfg['max_turn_seconds']*1000},review_event)
-            if not verdict or verdict.get('pass') is not True: raise Failed('Independent review did not approve')
-            tree=git(work,'write-tree')
-            self.event(id,'review',{'pass':True,'base':base,'tree':tree,'patch_sha256':hashlib.sha256(diff.encode()).hexdigest()})
+            review_call_completed=True
+            if not verdict:
+                if not review_error_recorded:
+                    self.event(id,'review_error',{'status':'missing_verdict','reason':'Independent reviewer returned no valid verdict',**review_meta['identity']})
+                    review_error_recorded=True
+                raise Failed('Independent review did not return a valid verdict')
+            self.event(id,'review',verdict)
+            if verdict.get('pass') is not True: raise Failed('Independent review did not approve')
             if patch(work)!=diff or git(work,'diff','--name-only') or head(work)!=base or head(self.repo)!=base or status(self.repo) or set(paths(work))!=set(changed): raise Blocked('Workspace changed after review')
             self.set(id,state='committing')
             git(work,'commit','-m',f'engineering({id}): {t["title"][:90]}')
@@ -398,13 +478,20 @@ class Controller:
             git(self.repo,'worktree','remove','--force',str(work)); self.set(id,worktree=None,checkpoint=None,active_pid=None,active_start=None)
         except Exception as e:
             reason=str(e) if isinstance(e,(Blocked,Failed)) else type(e).__name__
+            if phase=='review' and not review_error_recorded and not review_call_completed and review_meta:
+                try:self.event(id,'review_error',{'status':'review_call_failed','reason':redact_excerpt(reason,500),**review_meta['identity']})
+                except Exception:pass
             state='blocked' if isinstance(e,Blocked) else 'failed'; checkpoint=None
-            if isinstance(e,Failed) and not self.row(id)['commit_sha'] and self.row(id)['attempts']<self.cfg['max_attempts']:
+            current=self.row(id)
+            review_budget_left=current['verification_attempts']<self.cfg['max_attempts']
+            retry_verification=phase=='review' and (not review_call_completed or verdict is None)
+            implementation_budget_left=current['attempts']<self.cfg['max_attempts']
+            if isinstance(e,Failed) and not current['commit_sha'] and review_budget_left and (retry_verification or implementation_budget_left):
                 try:
                     if head(self.repo)==base and head(work)==base and git(self.repo,'branch','--show-current')==self.cfg['branch']:
                         check_scope(paths(work),t['allowed_paths'],t.get('protected_paths',[])); checkpoint=fingerprint(work); state='retryable'
                 except Exception: pass
-            resume_after_error=int(state=='retryable' and phase=='review' and verdict is None)
+            resume_after_error=int(state=='retryable' and retry_verification)
             self.set(id,state=state,reason=reason,checkpoint=checkpoint,resume_verify=resume_after_error,active_pid=None,active_start=None)
             self.event(id,'stop',{'reason':reason})
     def verify_only(self,t,base):
@@ -415,7 +502,7 @@ class Controller:
             for dep in t.get('depends_on',[]):
                 previous=self.row(dep)
                 if self.tasks[dep].get('mode')=='verify' and previous['base']!=base: raise Blocked('Verification dependency belongs to an older revision; use a fresh verification state')
-            self.set(id,state='verifying')
+            self.set(id,state='verifying',attempts=self.row(id)['attempts']+1)
             for gate in t['gates']:
                 cwd=(self.repo/gate.get('cwd','.')).resolve()
                 if cwd!=self.repo and self.repo not in cwd.parents: raise Blocked('Gate cwd outside repo')
@@ -433,6 +520,7 @@ class Controller:
             r=self.row(id)
             if r['state'] not in ('failed','blocked'): raise Blocked('Only failed/blocked tasks may be retried')
             if r['commit_sha']: raise Blocked('Commit already exists; reconcile checkpoint manually')
+            if r['verification_attempts']>=self.cfg['max_attempts']: raise Blocked('Independent review attempt budget exhausted')
             if status(self.repo): raise Blocked('Preserve/reconcile operator checkout changes before retry')
             work=Path(r['worktree']) if r['worktree'] else None
             if work and work.exists():
